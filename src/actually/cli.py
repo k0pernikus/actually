@@ -394,12 +394,18 @@ def _warn_suppressions(paths: tuple[Path, ...], policy: SuppressionPolicy) -> No
 
 def _apply_fixes(paths: tuple[Path, ...], enabled: frozenset[RuleCode]) -> None:
     for file in python_files(paths):
-        source = file.read_text(encoding="utf-8")
+        # Keep the formatter's input normalized, but use the file's line
+        # ending rather than the host default when writing the fixes.
+        with file.open(encoding="utf-8") as stream:
+            source = stream.read()
+            endings = stream.newlines
+
         formatted = _formatted(file, source, enabled)
         if formatted == source:
             continue
 
-        file.write_text(formatted, encoding="utf-8")
+        newline = endings if isinstance(endings, str) else "\n"
+        file.write_text(formatted, encoding="utf-8", newline=newline)
         click.secho(f"fixed: {file}", fg="green", err=True)
 
 
