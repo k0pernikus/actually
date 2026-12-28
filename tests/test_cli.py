@@ -60,6 +60,32 @@ def test_format_applies_fixes_without_reporting_the_remainder(tmp_path: Path) ->
     assert "other  # keep" in after
 
 
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        pytest.param(b'NAMES = {"a"}\n', b'NAMES = {\n    "a",\n}\n', id="lf"),
+        pytest.param(b'NAMES = {"a"}\r\n', b'NAMES = {\r\n    "a",\r\n}\r\n', id="crlf"),
+    ],
+)
+def test_format_preserves_line_endings(tmp_path: Path, source: bytes, expected: bytes) -> None:
+    target = tmp_path / "m.py"
+    target.write_bytes(source)
+    runner = CliRunner()
+    args = [
+        "format",
+        str(target),
+    ]
+    with contextlib.chdir(tmp_path):
+        result = runner.invoke(main, args)
+        assert result.exit_code == 0
+        assert target.read_bytes() == expected
+
+        repeated = runner.invoke(main, args)
+        assert repeated.exit_code == 0
+        assert repeated.output == ""
+        assert target.read_bytes() == expected
+
+
 def test_check_only_autofixable_reports_the_mechanical_set(tmp_path: Path) -> None:
     exit_code, output, _after = _invoke(
         tmp_path,
